@@ -6,6 +6,9 @@ This file is part of Forms Filler.
 package internal_funcs
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -557,5 +560,95 @@ func TestReadSettingsFile_Interstate(t *testing.T) {
 				t.Errorf("Expected reason to be '%s', but got '%s'", test.wantReason, settings.Interstate.Reason)
 			}
 		})
+	}
+}
+
+// TestSettingsFileProblem_Missing validates that a missing settings file is reported as not existing, so a sample can be made
+func TestSettingsFileProblem_Missing(t *testing.T) {
+	err := settingsFileProblem(filepath.Join(t.TempDir(), "formsfiller.json"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Expected error to be '%v', but got '%v'", os.ErrNotExist, err)
+	}
+}
+
+// TestCreateSampleSettingsFile validates that the sample is written with its directory, is editable, and never replaces a file
+func TestCreateSampleSettingsFile(t *testing.T) {
+	// The settings directory doesn't exist yet, like on a first run
+	settingsDirectory := filepath.Join(t.TempDir(), ".config", "scienceguns")
+	settingsFilePath := filepath.Join(settingsDirectory, "formsfiller.json")
+
+	if err := createSampleSettingsFile(settingsFilePath); err != nil {
+		t.Fatalf("createSampleSettingsFile() returned an unexpected error: %v", err)
+	}
+	directoryInfo, err := os.Stat(settingsDirectory)
+	if err != nil {
+		t.Fatalf("Expected %s to exist, but got: %v", settingsDirectory, err)
+	}
+	if directoryInfo.Mode().Perm() != 0700 {
+		t.Errorf("Expected directory mode to be '%#o', but got '%#o'", 0700, directoryInfo.Mode().Perm())
+	}
+	fileInfo, err := os.Stat(settingsFilePath)
+	if err != nil {
+		t.Fatalf("Expected %s to exist, but got: %v", settingsFilePath, err)
+	}
+	if fileInfo.Mode().Perm() != 0600 {
+		t.Errorf("Expected file mode to be '%#o', but got '%#o'", 0600, fileInfo.Mode().Perm())
+	}
+	fileData, err := os.ReadFile(settingsFilePath)
+	if err != nil {
+		t.Fatalf("Failed to read the sample settings file: %v", err)
+	}
+	if string(fileData) != string(sampleSettings) {
+		t.Errorf("Expected the sample settings file to match the embedded sample, but it didn't")
+	}
+
+	// A second run must not touch the file that's now there
+	if err := os.WriteFile(settingsFilePath, []byte("Danger Zone"), 0600); err != nil {
+		t.Fatalf("Failed to write over the sample settings file: %v", err)
+	}
+	if err := createSampleSettingsFile(settingsFilePath); err == nil {
+		t.Errorf("Expected createSampleSettingsFile() to return an error, but got nil")
+	}
+	fileData, err = os.ReadFile(settingsFilePath)
+	if err != nil {
+		t.Fatalf("Failed to read the settings file: %v", err)
+	}
+	if string(fileData) != "Danger Zone" {
+		t.Errorf("Expected the settings file to be '%s', but got '%s'", "Danger Zone", string(fileData))
+	}
+}
+
+// TestSampleSettings validates that the sample uses only real keys and passes every check
+func TestSampleSettings(t *testing.T) {
+	// Set a fixed point in time (Archer's original air date) for the date of birth check
+	realNow := now
+	now = func() time.Time { return time.Date(2009, time.September, 17, 12, 0, 0, 0, time.UTC) }
+	defer func() { now = realNow }()
+
+	// Decode the sample the same strict way a settings file is read
+	var settings FFConfig
+	jsonDecoder := json.NewDecoder(bytes.NewReader(sampleSettings))
+	jsonDecoder.DisallowUnknownFields()
+	if err := jsonDecoder.Decode(&settings); err != nil {
+		t.Fatalf("Failed to decode the sample settings: %v", err)
+	}
+	// A CI runner may not have a Desktop, so point the output somewhere that exists
+	settings.Settings.OutputPath = t.TempDir()
+
+	if err := validateSettingsFile(settings); err != nil {
+		t.Errorf("validateSettingsFile() error = %v, wantErr %v", err, false)
+	}
+}
+
+// TestSettingsFileProblem_Sample validates that a freshly made sample is stopped by the mode check until it's 0400
+func TestSettingsFileProblem_Sample(t *testing.T) {
+	settingsFilePath := filepath.Join(t.TempDir(), "formsfiller.json")
+	if err := createSampleSettingsFile(settingsFilePath); err != nil {
+		t.Fatalf("createSampleSettingsFile() returned an unexpected error: %v", err)
+	}
+
+	err := settingsFileProblem(settingsFilePath)
+	if err == nil || !strings.Contains(err.Error(), "must be 0400") {
+		t.Errorf("Expected error to mention '%s', but got '%v'", "must be 0400", err)
 	}
 }

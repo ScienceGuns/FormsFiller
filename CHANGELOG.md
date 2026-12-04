@@ -2,6 +2,12 @@ Changelog
 =========
 A list of changes in the public releases of Forms Filler
 
+Version 0.2.1
+-------------
+
+1. Create a sample settings file when there isn't one.
+2. Link to the README's settings section when the settings file needs attention.
+
 Version 0.2.0
 -------------
 

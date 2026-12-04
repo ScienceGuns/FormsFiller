@@ -1,0 +1,34 @@
+{
+   "settings": {
+      "output-path": "~/Desktop"
+   },
+   "user-data": {
+      "trust-name": "The Sterling Archer Trust",
+      "trust-address": "1 Figgis Agency Plaza, New York, NY 10001",
+      "full-legal-name": "Sterling Archer",
+      "full-legal-address": "1 Figgis Agency Plaza, New York, NY 10001",
+      "phone-number": "212-555-0112",
+      "email-address": "sterling.archer@figgis.example",
+      "other-names-used": "Duchess",
+      "social-security-number": "078-05-1120",
+      "date-of-birth": "12/30/1978",
+      "ethnicity": "Not Hispanic or Latino",
+      "race": ["White"],
+      "country-of-citizenship": "",
+      "state-of-birth": "",
+      "country-of-birth": "Morocco",
+      "county": "New York"
+   },
+   "cleo": {
+      "agency-name": "New York City Police Department",
+      "official-name-and-title": "Barry Dylan, Chief of Police",
+      "mailing-address": "1 Police Plaza, New York, NY 10007"
+   },
+   "interstate": {
+      "return-to-original-location": true,
+      "returned-form-mailing-address": "",
+      "reason": "Training at the Danger Zone range",
+      "transporting-from": "1 Figgis Agency Plaza, New York, NY 10001",
+      "mode-of-transportation": "Personal vehicle"
+   }
+}

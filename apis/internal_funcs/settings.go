@@ -19,20 +19,58 @@ import (
 	"time"
 )
 
-// CheckForSettingsFile Check that the settings file exists and has the correct mode, exiting if it doesn't
+// CheckForSettingsFile Check that the settings file exists and has the correct mode, exiting if it doesn't.
+// A missing settings file is replaced with a sample for the user to fill out before exiting.
 func CheckForSettingsFile(settingsFilePath string) {
-	if err := settingsFileProblem(settingsFilePath); err != nil {
+	err := settingsFileProblem(settingsFilePath)
+	if err == nil {
+		return
+	}
+	if !errors.Is(err, os.ErrNotExist) {
 		log.Fatalf("Settings file problem: %v", err)
 	}
+
+	// Someone running Forms Filler for the first time gets a working sample instead of just an error
+	if createErr := createSampleSettingsFile(settingsFilePath); createErr != nil {
+		log.Fatalf("Settings file problem: %v. See %s for an example settings file", createErr, settingsDocsURL)
+	}
+	log.Fatalf(`Settings file problem: %s did not exist, so a sample was created there.
+Edit it with your own details, then run: chmod 0400 %s
+See %s for what each setting means.`,
+		settingsFilePath, settingsFilePath, settingsDocsURL)
+}
+
+// createSampleSettingsFile Write the sample settings file to settingsFilePath, creating its directory if needed.
+// The sample is mode 0600 so it can be edited; the mode check then asks for 0400 once it holds real details.
+func createSampleSettingsFile(settingsFilePath string) error {
+	// The settings directory only needs to be reachable by its owner
+	if err := os.MkdirAll(filepath.Dir(settingsFilePath), 0700); err != nil {
+		return fmt.Errorf("failed to create %s: %w", filepath.Dir(settingsFilePath), err)
+	}
+	// O_EXCL makes sure an existing settings file is never replaced
+	sampleFile, err := os.OpenFile(settingsFilePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("failed to create a sample settings file at %s: %w", settingsFilePath, err)
+	}
+	if _, err := sampleFile.Write(sampleSettings); err != nil {
+		if closeErr := sampleFile.Close(); closeErr != nil {
+			log.Printf("Warning: Failed to close sampleFile: %v", closeErr)
+		}
+		return fmt.Errorf("failed to write the sample settings file at %s: %w", settingsFilePath, err)
+	}
+	if err := sampleFile.Close(); err != nil {
+		return fmt.Errorf("failed to finish writing the sample settings file at %s: %w", settingsFilePath, err)
+	}
+	return nil
 }
 
 // settingsFileProblem Return the first problem with the settings file's existence, type or mode
 func settingsFileProblem(settingsFilePath string) error {
-	// Make sure the file is there at all
+	// Make sure the file is there at all. A missing file is wrapped so CheckForSettingsFile can make a sample.
 	settingsFile, err := os.Stat(settingsFilePath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("%s does not exist. See the README for an example settings file", settingsFilePath)
+			return fmt.Errorf("%s does not exist: %w", settingsFilePath, err)
 		}
 		return fmt.Errorf("failed to check for %s: %w", settingsFilePath, err)
 	}
