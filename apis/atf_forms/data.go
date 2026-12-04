@@ -50,6 +50,7 @@ type rpqCopy struct {
 	FrontPage        string
 	BackPage         string
 	DateOfBirthField string
+	SignatureDate    string
 	HasSSNAndSerial  bool
 }
 
@@ -95,6 +96,9 @@ var now = time.Now
 
 // pdfcpuConfigRoot Where pdfcpu keeps its config and the font it needs to fill form fields, next to the settings file
 var pdfcpuConfigRoot, _ = internal_funcs.OutputUserPath(".config/scienceguns")
+
+// readOnlyFieldFlag The field flag (bit 1 of Ff) that keeps a PDF field from being edited
+var readOnlyFieldFlag = 1
 
 // multilineFieldFlag The field flag (bit 13 of Ff) that makes a PDF text field multi-line
 var multilineFieldFlag = 1 << 12
@@ -154,6 +158,7 @@ var rpqCopies = []rpqCopy{
 		FrontPage:        "topmostSubform[0].Page1[0].",
 		BackPage:         "topmostSubform[0].Page2[0].",
 		DateOfBirthField: "#field[24]",
+		SignatureDate:    "DateField9[0]",
 		HasSSNAndSerial:  true,
 	},
 	{
@@ -162,6 +167,7 @@ var rpqCopies = []rpqCopy{
 		FrontPage:        "topmostSubform[0].Page5[0].",
 		BackPage:         "topmostSubform[0].Page6[0].",
 		DateOfBirthField: "#field[22]",
+		SignatureDate:    "DateField9[0]",
 		HasSSNAndSerial:  false,
 	},
 }

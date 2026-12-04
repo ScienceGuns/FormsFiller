@@ -7,6 +7,7 @@ Version 0.2.1
 
 1. Create a sample settings file when there isn't one.
 2. Link to the README's settings section when the settings file needs attention.
+3. Fill in today's date next to the signature on both copies of the 5320.23, and keep it editable on the CLEO copy.
 
 Version 0.2.0
 -------------

@@ -19,32 +19,90 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// TestClearMultilineFlag validates that the date of birth fields can be made single line and a missing field is an error
-func TestClearMultilineFlag(t *testing.T) {
+// TestClearFieldFlags validates that field flags can be cleared by full name and a missing field is an error
+func TestClearFieldFlags(t *testing.T) {
 	// Keep pdfcpu's config in a temp directory
 	realPdfcpuConfigRoot := pdfcpuConfigRoot
 	pdfcpuConfigRoot = t.TempDir()
 	defer func() { pdfcpuConfigRoot = realPdfcpuConfigRoot }()
 
 	tests := []struct {
-		name       string
-		fieldNames []string
-		wantErr    bool
+		name         string
+		flagsToClear map[string]int
+		wantErr      bool
 	}{
-		{"Both date of birth fields", []string{"topmostSubform[0].Page1[0].#field[24]", "topmostSubform[0].Page5[0].#field[22]"}, false},
-		{"A field the template doesn't have", []string{"topmostSubform[0].Page1[0].#field[24]", "topmostSubform[0].Page1[0].#field[934]"}, true},
-		{"Just the short name", []string{"#field[24]"}, true},
+		{"The 5320.23 fixes", rpqFlagsToClear(), false},
+		{"A field the template doesn't have", map[string]int{
+			"topmostSubform[0].Page1[0].#field[24]":  multilineFieldFlag,
+			"topmostSubform[0].Page1[0].#field[934]": multilineFieldFlag,
+		}, true},
+		{"Just the short name", map[string]int{"#field[24]": multilineFieldFlag}, true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			updatedPDF, err := clearMultilineFlag(rpqTemplate, test.fieldNames)
+			updatedPDF, err := clearFieldFlags(rpqTemplate, test.flagsToClear)
 			if (err != nil) != test.wantErr {
-				t.Fatalf("clearMultilineFlag() error = %v, wantErr %v", err, test.wantErr)
+				t.Fatalf("clearFieldFlags() error = %v, wantErr %v", err, test.wantErr)
 			}
 			if err == nil && !bytes.HasPrefix(updatedPDF, []byte("%PDF")) {
 				t.Errorf("Expected the updated template to be a PDF, but it starts with '%s'", string(updatedPDF[:8]))
 			}
 		})
+	}
+}
+
+// TestRPQFlagsToClear validates that the CLEO copy's signature date is only locked until the template is fixed,
+// and the fix doesn't unlock anything else on the CLEO copy
+func TestRPQFlagsToClear(t *testing.T) {
+	// Keep pdfcpu's config in a temp directory
+	realPdfcpuConfigRoot := pdfcpuConfigRoot
+	pdfcpuConfigRoot = t.TempDir()
+	defer func() { pdfcpuConfigRoot = realPdfcpuConfigRoot }()
+
+	cleoSignatureDate := "topmostSubform[0].Page6[0].DateField9[0]"
+	cleoStateOfBirth := "topmostSubform[0].Page6[0].statebirth[0]"
+
+	// readFieldFlags Return the Ff entry of every field in a PDF, keyed by full name
+	readFieldFlags := func(pdfData []byte) map[string]int {
+		pdfContext, err := readFormContext(pdfData)
+		if err != nil {
+			t.Fatalf("readFormContext() returned an unexpected error: %v", err)
+		}
+		xRefTable := pdfContext.XRefTable
+		fieldFlags := map[string]int{}
+		err = visitFormFields(xRefTable, func(fullName string, fieldDict types.Dict) error {
+			if flagsEntry, err := xRefTable.DereferenceInteger(fieldDict["Ff"]); err == nil && flagsEntry != nil {
+				fieldFlags[fullName] = flagsEntry.Value()
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("visitFormFields() returned an unexpected error: %v", err)
+		}
+		return fieldFlags
+	}
+
+	// ATF's template locks the CLEO copy's signature date
+	if readFieldFlags(rpqTemplate)[cleoSignatureDate]&readOnlyFieldFlag == 0 {
+		t.Fatalf("Expected %s to be read-only in the template, so this test needs updating", cleoSignatureDate)
+	}
+
+	fixedTemplate, err := clearFieldFlags(rpqTemplate, rpqFlagsToClear())
+	if err != nil {
+		t.Fatalf("clearFieldFlags() returned an unexpected error: %v", err)
+	}
+	fixedFlags := readFieldFlags(fixedTemplate)
+	if fixedFlags[cleoSignatureDate]&readOnlyFieldFlag != 0 {
+		t.Errorf("Expected %s to be editable, but it's still read-only", cleoSignatureDate)
+	}
+	if fixedFlags[cleoStateOfBirth]&readOnlyFieldFlag == 0 {
+		t.Errorf("Expected %s to stay read-only, but it was unlocked", cleoStateOfBirth)
+	}
+	for _, formCopy := range rpqCopies {
+		dateOfBirthField := formCopy.FrontPage + formCopy.DateOfBirthField
+		if fixedFlags[dateOfBirthField]&multilineFieldFlag != 0 {
+			t.Errorf("Expected %s to be single line, but it's still multi-line", dateOfBirthField)
+		}
 	}
 }
 

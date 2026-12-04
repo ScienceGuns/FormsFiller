@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestCheckRPQSettings validates that Form 5320.23 is only available when a trust name is set
@@ -184,6 +185,11 @@ func TestRPQFilePath(t *testing.T) {
 
 // TestBuildRPQFields validates the field values on the ATF copy of Dr. Krieger's 5320.23
 func TestBuildRPQFields(t *testing.T) {
+	// Set a fixed point in time (Archer's original air date) for the signature date
+	realNow := now
+	now = func() time.Time { return time.Date(2009, time.September, 17, 12, 0, 0, 0, time.UTC) }
+	defer func() { now = realNow }()
+
 	// Dr. Krieger's settings
 	var settings internal_funcs.FFConfig
 	settings.UserData.TrustName = "The Krieger Clone Trust"
@@ -236,6 +242,7 @@ func TestBuildRPQFields(t *testing.T) {
 		page1 + "TextField5[0]":         "1 Police Plaza, New York, NY 10007",
 		page2 + "statebirth[0]":         "New York",
 		page2 + "statecountry[0]":       "United States of America",
+		page2 + "DateField9[0]":         "09/17/2009",
 	}
 	for fieldName, want := range wantText {
 		if got := fields.TextFields[fieldName]; got != want {
@@ -305,6 +312,11 @@ func TestBuildRPQFields_BlankMakerAddress(t *testing.T) {
 
 // TestBuildRPQFields_CLEOCopy validates that the CLEO copy is filled out but never gets the SSN or serial number
 func TestBuildRPQFields_CLEOCopy(t *testing.T) {
+	// Set a fixed point in time (Archer's original air date) for the signature date
+	realNow := now
+	now = func() time.Time { return time.Date(2009, time.September, 17, 12, 0, 0, 0, time.UTC) }
+	defer func() { now = realNow }()
+
 	// Dr. Krieger's settings
 	var settings internal_funcs.FFConfig
 	settings.UserData.TrustName = "The Krieger Clone Trust"
@@ -322,6 +334,9 @@ func TestBuildRPQFields_CLEOCopy(t *testing.T) {
 	page6 := "topmostSubform[0].Page6[0]."
 	if got := fields.TextFields[page5+"#field[22]"]; got != "09/24/1977" {
 		t.Errorf("Expected CLEO date of birth to be '%s', but got '%s'", "09/24/1977", got)
+	}
+	if got := fields.TextFields[page6+"DateField9[0]"]; got != "09/17/2009" {
+		t.Errorf("Expected CLEO signature date to be '%s', but got '%s'", "09/17/2009", got)
 	}
 	for _, fieldName := range []string{page5 + "form4[0]", page6 + "CheckBoxNA[0]"} {
 		if !slices.Contains(fields.CheckedBoxes, fieldName) {
