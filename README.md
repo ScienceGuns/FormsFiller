@@ -31,6 +31,9 @@ Settings File
 The settings file belongs in `~/.config/scienceguns/formsfiller.json`. A different file can be used with
 `--settings-path`.
 
+If the settings file doesn't exist, Forms Filler creates a sample there, filled out for Sterling Archer, and stops. Edit
+it with your own details and set its mode to `0400`.
+
 The settings file holds your SSN and date of birth, so **it must be mode `0400`** (readable only by you). Forms Filler
 refuses to run until it is:
 

@@ -31,7 +31,8 @@ Forms Filler assumes the responsible person can pass a NICS check, so it always 
 | 7              | Left blank (alien or admission number)                 |
 | 8              | No UPIN ([UPIN support coming soon](../TODO.md))       |
 | 9a             | `U.S.A.`, unless `country-of-citizenship` is set       |
-| Signature/Date | Left blank. Sign and date both copies yourself.        |
+| Signature      | Left blank. Sign both copies yourself.                 |
+| Date           | Today. It can be changed if you sign on another day.   |
 | 3e (Photo)     | Left blank. eForms takes your photo as its own upload. |
 
 If any of these answers aren't true for you, fill out your 5320.23 by hand instead.

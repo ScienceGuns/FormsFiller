@@ -112,27 +112,32 @@ func visitFormFields(xRefTable *model.XRefTable, visit func(fullName string, fie
 	return nil
 }
 
-// clearMultilineFlag Return a copy of a PDF with the multi-line flag cleared on the text fields with these full names.
-// Item 3g (date of birth) on the 5320.23 is marked multi-line in a box too short for one line of its 9pt font,
-// and multi-line text starts at the top of the box, so the date gets cut off unless it's drawn as a single line.
-func clearMultilineFlag(pdfData []byte, fieldNames []string) ([]byte, error) {
+// clearFieldFlags Return a copy of a PDF with field flags cleared, keyed by each field's full name.
+// The 5320.23 template needs two fixes:
+//   - Item 3g (date of birth) is marked multi-line in a box too short for one line of its 9pt font, and multi-line
+//     text starts at the top of the box, so the date gets cut off unless it's drawn as a single line.
+//   - Every field on the CLEO copy is read-only because ATF expects Adobe software to copy the ATF copy's answers
+//     onto it. pdfcpu unlocks the fields it fills, but the signature date has to stay editable whether or not
+//     that ever changes.
+func clearFieldFlags(pdfData []byte, flagsToClear map[string]int) ([]byte, error) {
 	pdfContext, err := readFormContext(pdfData)
 	if err != nil {
 		return nil, err
 	}
 	xRefTable := pdfContext.XRefTable
 
-	// Clear the flag on each named field
+	// Clear the flags on each named field
 	clearedFields := 0
 	err = visitFormFields(xRefTable, func(fullName string, fieldDict types.Dict) error {
-		if !slices.Contains(fieldNames, fullName) {
+		clearFlags, found := flagsToClear[fullName]
+		if !found {
 			return nil
 		}
 		fieldFlags := 0
 		if flagsEntry, err := xRefTable.DereferenceInteger(fieldDict["Ff"]); err == nil && flagsEntry != nil {
 			fieldFlags = flagsEntry.Value()
 		}
-		fieldDict["Ff"] = types.Integer(fieldFlags &^ multilineFieldFlag)
+		fieldDict["Ff"] = types.Integer(fieldFlags &^ clearFlags)
 		clearedFields++
 		return nil
 	})
@@ -140,8 +145,8 @@ func clearMultilineFlag(pdfData []byte, fieldNames []string) ([]byte, error) {
 		return nil, err
 	}
 	// A count that doesn't match means the template changed and the field names need checking
-	if clearedFields != len(fieldNames) {
-		return nil, fmt.Errorf("failed to prepare the PDF template: expected %d fields to make single line, but found %d", len(fieldNames), clearedFields)
+	if clearedFields != len(flagsToClear) {
+		return nil, fmt.Errorf("failed to prepare the PDF template: expected %d fields to change, but found %d", len(flagsToClear), clearedFields)
 	}
 	return writeFormContext(pdfContext)
 }

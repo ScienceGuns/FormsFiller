@@ -59,12 +59,7 @@ func fillRPQ(reader *bufio.Reader, settings *internal_funcs.FFConfig) error {
 		}
 	}
 
-	// Item 3g has to be drawn as a single line on both copies or the date of birth gets cut off
-	var dateOfBirthFields []string
-	for _, formCopy := range rpqCopies {
-		dateOfBirthFields = append(dateOfBirthFields, formCopy.FrontPage+formCopy.DateOfBirthField)
-	}
-	rpqTemplateFixed, err := clearMultilineFlag(rpqTemplate, dateOfBirthFields)
+	rpqTemplateFixed, err := clearFieldFlags(rpqTemplate, rpqFlagsToClear())
 	if err != nil {
 		return err
 	}
@@ -90,7 +85,7 @@ func fillRPQ(reader *bufio.Reader, settings *internal_funcs.FFConfig) error {
 	// Remind the user of everything Forms Filler leaves to them. Item 3e (photo) stays blank since eForms takes
 	// the photo and EFT fingerprints as their own uploads
 	fmt.Println("\nBefore submitting:")
-	fmt.Println("  1. Sign and date both copies.")
+	fmt.Println("  1. Sign both copies. The date next to each signature is today, so change it if you sign on another day.")
 	fmt.Println("  2. Upload the ATF copy with your eForms application, along with your photo and EFT file.")
 	fmt.Println("  3. Send the CLEO copy to your CLEO.")
 	return nil
@@ -236,6 +231,21 @@ func buildRPQFields(settings *internal_funcs.FFConfig, answers rpqAnswers) formF
 		// Items 9b and 9c - Where the responsible person was born
 		fields.TextFields[back+"statebirth[0]"] = userData.StateOfBirth
 		fields.TextFields[back+"statecountry[0]"] = userData.CountryOfBirth
+
+		// The signature date is today since most people sign the day they generate the form. It stays editable.
+		fields.TextFields[back+formCopy.SignatureDate] = now().Format("01/02/2006")
 	}
 	return fields
+}
+
+// rpqFlagsToClear The field flags to clear on the 5320.23 template before filling it, keyed by full field name.
+// Item 3g is made single line on both copies so the date of birth isn't cut off, and the signature date is unlocked
+// since it's read-only on the CLEO copy.
+func rpqFlagsToClear() map[string]int {
+	flagsToClear := map[string]int{}
+	for _, formCopy := range rpqCopies {
+		flagsToClear[formCopy.FrontPage+formCopy.DateOfBirthField] = multilineFieldFlag
+		flagsToClear[formCopy.BackPage+formCopy.SignatureDate] = readOnlyFieldFlag
+	}
+	return flagsToClear
 }

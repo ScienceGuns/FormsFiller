@@ -6,6 +6,7 @@ This file is part of Forms Filler.
 package internal_funcs
 
 import (
+	_ "embed"
 	"regexp"
 	"time"
 )
@@ -50,6 +51,14 @@ type FFConfig struct {
 
 // now is a variable that can be overridden for testing so date of birth checks are predictable
 var now = time.Now
+
+// sampleSettings The settings file written for first time users, filled out for Sterling Archer
+//
+//go:embed sampleSettings.json
+var sampleSettings []byte
+
+// settingsDocsURL The README's settings file section, shown when the settings file needs attention
+var settingsDocsURL = "https://github.com/ScienceGuns/FormsFiller#settings-file"
 
 // defaultOutputPath The output path used when settings.output-path is not set
 var defaultOutputPath, _ = OutputUserPath("Desktop")
